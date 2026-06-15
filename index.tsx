@@ -1,3 +1,4 @@
+// Source: https://github.com/disprozzy/ddosnull-shield-js-source
 import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ConfigProvider, theme } from 'antd'

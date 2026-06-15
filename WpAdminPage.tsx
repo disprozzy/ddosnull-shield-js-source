@@ -58,6 +58,9 @@ interface TsAdminData {
   nonce: string
   apiBase: string
   username: string
+  isLite: boolean
+  proInstalled: boolean
+  proActivateUrl: string
   settings: {
     enabled: string
     challengeType: string
@@ -286,7 +289,7 @@ interface Props {
 }
 
 export default function WpAdminPage({ data, mode, setMode }: Props) {
-  const { instanceId, wpApiToken, wpHost, ajaxUrl, nonce, apiBase, username, settings: initSettings } = data || {}
+  const { instanceId, wpApiToken, wpHost, ajaxUrl, nonce, apiBase, username, isLite, proInstalled, proActivateUrl, settings: initSettings } = data || {}
 
   const [instanceData, setInstanceData] = useState<InstanceData | null>(null)
   const [loading, setLoading] = useState(false)
@@ -572,6 +575,42 @@ export default function WpAdminPage({ data, mode, setMode }: Props) {
               >
                 Go to Dashboard
               </Button>
+            </Space>
+          }
+        />
+      )}
+
+      {/* Pro plugin required banner (account has checkout protection but free plugin is active) */}
+      {isLite && !loading && instanceData?.instance?.checkout_protected && (
+        <Alert
+          type="warning"
+          showIcon
+          icon={<CreditCardOutlined />}
+          message={<strong>Checkout Protection is enabled on your account — Pro plugin required</strong>}
+          description={
+            <Space direction="vertical" size={8}>
+              <span>
+                Your ddosNull account has WooCommerce checkout / carding bot protection active, but you're running the free plugin which doesn't support this feature.
+                {proInstalled
+                  ? ' ddosNull Shield Pro is already installed — activate it to enable checkout protection on this site.'
+                  : ' Install ddosNull Shield Pro to enable checkout protection on this site.'}
+              </span>
+              {proInstalled ? (
+                <Button size="small" type="primary" href={proActivateUrl}>
+                  Activate ddosNull Shield Pro
+                </Button>
+              ) : (
+                <Button
+                  size="small"
+                  type="primary"
+                  href="https://ddosnull.com/pro/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  icon={<CloudDownloadOutlined />}
+                >
+                  Get ddosNull Shield Pro
+                </Button>
+              )}
             </Space>
           }
         />
