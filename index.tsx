@@ -40,7 +40,7 @@ function WpAdminRoot() {
         token: mode === 'light' ? lightToken : darkToken,
       }}
     >
-      <WpAdminPage data={(window as any).tsAdminData} mode={mode} setMode={setMode} />
+      <WpAdminPage data={(window as any).ddosnullShieldAdminData} mode={mode} setMode={setMode} />
     </ConfigProvider>
   )
 }

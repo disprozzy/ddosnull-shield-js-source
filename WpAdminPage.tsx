@@ -85,6 +85,7 @@ interface RecentJob {
   current_load: number
   ddos_mode: boolean
   aws_ips_blocked?: number
+  fake_uas_blocked?: number
 }
 
 interface InstanceData {
@@ -122,6 +123,7 @@ interface InstanceData {
     ua_whitelisted?: number
     ip_whitelisted?: number
     cloud_ips_total?: number
+    fake_uas_total?: number
   }
   recent_jobs?: RecentJob[]
   graph_data?: { date: string; load: number; rpm: number }[]
@@ -732,8 +734,18 @@ export default function WpAdminPage({ data, mode, setMode }: Props) {
                   title={
                     <Space size={4}>
                       Total
-                      {instanceData?.instance?.block_aws_ips && (instanceData?.banned_stats?.cloud_ips_total ?? 0) > 0 && (
-                        <Tooltip title={`Including ${instanceData.banned_stats!.cloud_ips_total} cloud blocked IPs`}>
+                      {instanceData?.banned_stats && (
+                        (instanceData.instance?.block_aws_ips && (instanceData.banned_stats.cloud_ips_total ?? 0) > 0) ||
+                        (instanceData.banned_stats.fake_uas_total ?? 0) > 0
+                      ) && (
+                        <Tooltip title={[
+                          instanceData.instance?.block_aws_ips && (instanceData.banned_stats?.cloud_ips_total ?? 0) > 0
+                            ? `${instanceData.banned_stats!.cloud_ips_total} cloud blocked IPs`
+                            : null,
+                          (instanceData.banned_stats?.fake_uas_total ?? 0) > 0
+                            ? `${instanceData.banned_stats!.fake_uas_total} fake bot IPs`
+                            : null,
+                        ].filter(Boolean).join(', ')}>
                           <ExclamationCircleOutlined style={{ color: '#8c8c8c', cursor: 'help' }} />
                         </Tooltip>
                       )}
@@ -744,7 +756,8 @@ export default function WpAdminPage({ data, mode, setMode }: Props) {
                       ? instanceData.banned_stats.total +
                         (instanceData.banned_stats.blacklist_instance ?? 0) +
                         (instanceData.banned_stats.blacklist_global ?? 0) +
-                        (instanceData.instance?.block_aws_ips ? (instanceData.banned_stats.cloud_ips_total ?? 0) : 0)
+                        (instanceData.instance?.block_aws_ips ? (instanceData.banned_stats.cloud_ips_total ?? 0) : 0) +
+                        (instanceData.banned_stats.fake_uas_total ?? 0)
                       : '—'
                   }
                   prefix={<FieldTimeOutlined />}
@@ -818,7 +831,10 @@ export default function WpAdminPage({ data, mode, setMode }: Props) {
             dataSource={instanceData?.recent_jobs || []}
             locale={{ emptyText: 'No scans yet.' }}
             renderItem={(item) => (
-              <List.Item actions={[<Tag color="blue">Load: {item.current_load}</Tag>]}>
+              <List.Item actions={[
+                <Tag color="blue">Load: {item.current_load}</Tag>,
+                <Button size="small" href={`${apiBase}/result/${item.id}`} target="_blank" rel="noopener noreferrer">Details</Button>,
+              ]}>
                 <List.Item.Meta
                   avatar={
                     item.automated
@@ -829,7 +845,7 @@ export default function WpAdminPage({ data, mode, setMode }: Props) {
                   description={
                     <Space size={4}>
                       <Text strong>
-                        {item.total_ips_blocked + (instanceData?.instance.block_dynamic_networks ? item.dynamic_ips_count : 0) + (item.suspicious_network_ips ?? 0) + (item.aws_ips_blocked ?? 0)} IPs blocked
+                        {item.total_ips_blocked + (instanceData?.instance.block_dynamic_networks ? item.dynamic_ips_count : 0) + (item.suspicious_network_ips ?? 0) + (item.aws_ips_blocked ?? 0) + (item.fake_uas_blocked ?? 0)} IPs blocked
                       </Text>
                       {item.dynamic_networks_count > 0 && (
                         <Text type="secondary">+{item.dynamic_networks_count} networks</Text>
@@ -839,6 +855,9 @@ export default function WpAdminPage({ data, mode, setMode }: Props) {
                       )}
                       {(item.aws_ips_blocked ?? 0) > 0 && (
                         <Text type="secondary">+ including {item.aws_ips_blocked} cloud IPs blocked</Text>
+                      )}
+                      {(item.fake_uas_blocked ?? 0) > 0 && (
+                        <Text type="secondary">+ including {item.fake_uas_blocked} IPs with fake UA</Text>
                       )}
                       {item.ddos_mode && <Tag color="red">DDoS</Tag>}
                     </Space>
