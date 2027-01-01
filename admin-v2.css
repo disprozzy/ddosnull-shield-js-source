@@ -125,7 +125,86 @@ body.ts-light-dn #wpcontent, body.ts-light-dn #wpbody-content { background: #f3f
 
 .dn-connect { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 10px; height: 42px; padding: 0 22px; border-radius: 12px; font-weight: 700; font-size: 14px; color: #fff; background: linear-gradient(180deg, #2b93e8, #0d7bce); box-shadow: 0 0 0 1px rgba(255,255,255,.14) inset, 0 12px 30px -12px rgba(13,123,206,.9); transition: transform .16s; }
 .dn-connect:hover { transform: translateY(-1px); color: #fff; }
-.dn-connect img { width: 18px; height: 18px; }
+.dn-connect:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+/* The logo is as blue as the button, so it sits on white. */
+.dn-connect-mark { display: grid; place-items: center; width: 28px; height: 28px; margin-left: -10px; border-radius: 8px; background: #fff; }
+.dn-connect-mark img { width: 20px; height: 20px; }
+
+/* ── Not connected: free features, benefits and sample dashboard ─────── */
+.dn-free { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 12px; }
+.dn-free li { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0; padding: 14px; border: 1px solid var(--line2); border-radius: 12px; background: rgba(127,140,165,.04); }
+.dn-free-head { display: flex; align-items: center; gap: 10px; width: 100%; font-size: 14px; }
+.dn-free-head .dn-chip { margin-left: auto; }
+.dn-free .tone-off { color: var(--muted); background: var(--line); }
+.dn-free p { margin: 0; font-size: 13px; color: var(--muted); }
+.dn-free .dn-free-state { color: var(--text); font-weight: 600; }
+.dn-free .ant-btn { margin-top: auto; }
+.dn-benefit-groups { display: grid; gap: 22px; }
+.dn-benefit-groups h3 { margin: 0 0 12px; }
+.dn-benefits { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+.dn-benefits li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(127,140,165,.04); }
+.dn-benefit-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; font-size: 17px; color: var(--blue); background: var(--blue-soft); }
+.dn-benefits strong { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; font-weight: 700; }
+.dn-benefits p { margin: 3px 0 0; font-size: 13px; color: var(--muted); }
+.dn-sample { display: grid; gap: 14px; }
+.dn-sample > *, .dn-sample-body > * { min-width: 0; }
+/* Stays in view below the WordPress bar, so the numbers are never seen without it. */
+.dn-sample-bar { position: sticky; top: 44px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px 10px 16px; border: 1px solid var(--line2); border-radius: 14px; background: var(--raised); box-shadow: 0 10px 34px -12px rgba(0,0,0,.45); }
+.dn-sample-bar > span:nth-child(2) { flex: 1 1 260px; }
+.dn-sample-body { display: grid; gap: 18px; opacity: .5; filter: grayscale(.85); pointer-events: none; user-select: none; }
+
+/* ── Top bar and tabs ───────────────────────────────────────────────── */
+.dn-topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.dn-tabs { display: flex; gap: 3px; padding: 4px; border-radius: 12px; background: var(--line); overflow-x: auto; max-width: 100%; margin-right: auto; }
+.dn-tabs button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--muted); white-space: nowrap; transition: all .18s; }
+.dn-tabs button:hover { color: var(--text); }
+.dn-tabs button.on { background: var(--raised); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.25), 0 0 0 1px var(--line); }
+.dn-tabs button.on .anticon { color: var(--blue); }
+.dn-tabs button:focus-visible, .dn-range button:focus-visible, .dn-chip-button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.dn-tab { display: grid; gap: 18px; }
+.dn-tab[hidden] { display: none; }
+.dn-tab > * { min-width: 0; }
+.dn-tab-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 20px; margin-top: 4px; }
+.dn-tab-head h1 { margin: 0; padding: 0; font-size: 1.6rem; font-weight: 800; letter-spacing: -.04em; line-height: 1.2; }
+.dn-tab-head p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.dn-scroll { overflow: auto; }
+.dn-stack { display: grid; gap: 14px; }
+.dn-stack > * { min-width: 0; }
+.dn-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.dn-steps { display: grid; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(127,140,165,.04); line-height: 32px; }
+.dn-dim { color: var(--dim); }
+.dn-notes { margin: 0; padding-left: 18px; list-style: disc; color: var(--muted); font-size: 13px; }
+.dn-legend-wrap { flex-wrap: wrap; gap: 6px 14px; }
+.dn code { font-family: var(--mono); font-size: 12px; background: var(--line); color: var(--text); border-radius: 5px; padding: 2px 6px; margin: 0; word-break: break-word; }
+.dn a:not(.ant-btn) { color: var(--blue); }
+
+.dn-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.dn-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--dim); }
+.dn-table th, .dn-table td { padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.dn-table th:first-child, .dn-table td:first-child { padding-left: 22px; }
+.dn-table th:last-child, .dn-table td:last-child { padding-right: 22px; }
+.dn-table tbody tr:last-child td { border-bottom: 0; }
+.dn-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dn-table .is-group td { font-weight: 700; }
+.dn-table td.is-name { padding-left: 44px; color: var(--muted); }
+.dn-key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 12px; }
+
+/* ── Countries ──────────────────────────────────────────────────────── */
+.dn-regions { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; align-items: start; }
+.dn-region { border: 1px solid var(--line2); border-radius: 12px; background: rgba(127,140,165,.04); transition: border-color .2s; min-width: 0; }
+.dn-region.is-blocked { border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
+.dn-region.is-allowed { border-color: color-mix(in srgb, var(--ok) 55%, transparent); }
+.dn-region-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 12px; min-height: 42px; }
+.dn-region-side { display: flex; align-items: center; gap: 4px; flex: none; }
+.dn-region-list { display: grid; gap: 2px; padding: 8px 12px 10px; border-top: 1px solid var(--line); max-height: 330px; overflow: auto; }
+.dn-region-list > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+.dn-chip-button { border: 0; cursor: pointer; line-height: 1.5; }
+.dn-flag { display: inline-block; min-width: 18px; }
+
+/* ── Save bar of the tabs ───────────────────────────────────────────── */
+.dn-savebar { position: sticky; bottom: 12px; z-index: 10; display: grid; gap: 10px; padding: 12px 18px; border-radius: 14px; border: 1px solid var(--line2); background: var(--raised); box-shadow: 0 10px 34px -12px rgba(0,0,0,.45); }
+.dn-savebar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.dn-savebar-row > span:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-right: auto; }
 
 /* ── KPI tiles ───────────────────────────────────────────────────────── */
 .dn-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
@@ -191,6 +270,9 @@ body.ts-light-dn #wpcontent, body.ts-light-dn #wpbody-content { background: #f3f
 .dn-bar { grid-column: 2 / 4; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
 .dn-bar i { display: block; height: 100%; min-width: 2px; border-radius: 99px; background: var(--tone, var(--blue)); opacity: .85; transition: width .8s cubic-bezier(.2,.7,.2,1); }
 .dn-bar-row.is-off { opacity: .45; }
+.dn-bar-row.is-frozen .dn-bar-name, .dn-bar-row.is-frozen .dn-bar-val, .dn-bar-row.is-frozen > .anticon { color: var(--dim); }
+.dn-bar-row.is-frozen .dn-bar i { background: var(--dim); opacity: .5; }
+.dn-frozen { flex: none; padding: 0 7px; border: 1px solid var(--line2); border-radius: 99px; font-size: 11px; font-weight: 500; line-height: 17px; color: var(--dim); }
 .dn-rules { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 22px; border-top: 1px solid var(--line); }
 .dn-rule { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line2); font-size: 12.5px; color: var(--muted); }
 .dn-rule b { font-family: var(--mono); color: var(--text); }
@@ -256,6 +338,9 @@ body.ts-light-dn #wpcontent, body.ts-light-dn #wpbody-content { background: #f3f
 .dn .ant-switch.ant-switch-checked { background: linear-gradient(90deg, #0d7bce, #19b98a); }
 .dn .ant-input, .dn .ant-input-affix-wrapper { background: rgba(127,140,165,.06); border-color: var(--line2); }
 .dn .ant-input-affix-wrapper .ant-input { background: transparent; }
+/* WordPress gives every text field its own height and padding. */
+.dn .ant-input-affix-wrapper input.ant-input, .dn .ant-select input.ant-select-selection-search-input { min-height: 0; padding: 0; line-height: inherit; }
+.dn p.dn-setting-desc { color: var(--muted); }
 .dn .ant-skeleton-content .ant-skeleton-title, .dn .ant-skeleton-content .ant-skeleton-paragraph > li { background: var(--line); }
 .dn .recharts-cartesian-grid line { stroke: var(--line); }
 .dn .recharts-text { fill: var(--dim); }
@@ -268,6 +353,8 @@ body.ts-light-dn #wpcontent, body.ts-light-dn #wpbody-content { background: #f3f
   .dn-threat-main { border-right: 0; border-bottom: 1px solid var(--line); }
 }
 @media (max-width: 900px) {
+  .dn-tabs { order: 3; width: 100%; }
+  .dn-topbar .dn-theme { margin-left: auto; }
   .dn-hero { grid-template-columns: 1fr; }
   .dn-hero-stage { position: absolute; inset: 0; opacity: .25; min-height: 0; }
 }
@@ -281,6 +368,11 @@ body.ts-light-dn #wpcontent, body.ts-light-dn #wpbody-content { background: #f3f
   .dn-kpis, .dn-kpis.has-4 { grid-template-columns: 1fr; }
   .dn-kpi-value { font-size: 1.5rem; }
   .dn-total-value { font-size: 2.3rem; }
+  /* The WordPress bar scrolls away on phones. */
+  .dn-sample-bar { top: 8px; gap: 6px 10px; padding: 8px 10px; font-size: 13px; }
+  .dn-sample-bar > span:nth-child(2) { flex-basis: 100%; order: 3; }
+  .dn-sample-bar .ant-btn { margin-left: auto; height: 30px; }
+  .dn-sample-more { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dn *, .dn *::before, .dn *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; }

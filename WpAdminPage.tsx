@@ -1,24 +1,26 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { PlanLimitText } from '../components/instances/PlanLimitText'
 import { Alert, Button, Input, Skeleton, Space, Switch, Tooltip } from 'antd'
 import {
   ApartmentOutlined,
   CloudDownloadOutlined,
   CloudServerOutlined,
   CreditCardOutlined,
+  DashboardOutlined,
   DownOutlined,
   ExclamationCircleOutlined,
   ExportOutlined,
   FieldTimeOutlined,
+  FlagOutlined,
   GlobalOutlined,
   HistoryOutlined,
-  MoonOutlined,
+  LockOutlined,
   PauseCircleOutlined,
   PoweroffOutlined,
   ReloadOutlined,
   RobotOutlined,
   SafetyOutlined,
   StopOutlined,
-  SunOutlined,
   SyncOutlined,
   ThunderboltOutlined,
   UserDeleteOutlined,
@@ -35,7 +37,13 @@ import {
 } from 'recharts'
 import { PALETTE } from '../v2/color-mode'
 import { ShieldRadar } from '../v2/ShieldRadar'
-import { displayLoad, SharedHostInfo } from '../components/instances/SharedHostBadge'
+import ReportTab from './ReportTab'
+import LoginTab from './LoginTab'
+import CountryTab from './CountryTab'
+import FreePanel from './FreePanel'
+import { ConnectBenefits, sampleData, SamplePreview } from './ConnectPreview'
+import { Choice, fmtNum, Kpi, Mode, ThemeToggle } from './ui'
+import { displayLoad, SharedHostInfo, rtTriggerText, type RtTrigger } from '../components/instances/SharedHostBadge'
 
 interface TsAdminData {
   instanceId: string
@@ -44,6 +52,7 @@ interface TsAdminData {
   ajaxUrl: string
   nonce: string
   apiBase: string
+  iconUrl: string
   username: string
   wpCronDisabled: boolean
   isLite: boolean
@@ -72,12 +81,13 @@ interface RecentJob {
   suspicious_networks_count: number
   automated: boolean
   current_load: number
+  rt_trigger?: RtTrigger | null
   ddos_mode: boolean
   aws_ips_blocked?: number
   fake_uas_blocked?: number
 }
 
-interface InstanceData {
+export interface InstanceData {
   instance: {
     id: string
     name: string
@@ -95,6 +105,7 @@ interface InstanceData {
     auto_block_suspicious_networks: boolean
     disable_all_blocks: boolean
     ai_paused?: boolean
+    shared_lists_updated_at?: string | null
     block_aws_ips: boolean
     network_intel_enabled?: boolean
     shared_host?: boolean
@@ -130,10 +141,7 @@ interface InstanceData {
   ddos_scan_info?: { warnings: string[] } | null
 }
 
-type Mode = 'light' | 'dark'
 type Inst = InstanceData['instance']
-
-const fmtNum = (n: number | null | undefined) => (n === null || n === undefined ? '—' : n.toLocaleString())
 
 // ── Mode icons ────────────────────────────────────────────────────────────────
 
@@ -159,47 +167,6 @@ const ModeIcons = ({ inst }: { inst: Inst }) => (
       </Tooltip>
     ))}
   </span>
-)
-
-// ── Small building blocks ─────────────────────────────────────────────────────
-
-const ThemeToggle = ({ mode, setMode }: { mode: Mode; setMode: (m: Mode) => void }) => (
-  <div className="dn-theme" role="group" aria-label="Color mode">
-    <button type="button" className={mode === 'light' ? 'on' : ''} onClick={() => setMode('light')}><SunOutlined /> Light</button>
-    <button type="button" className={mode === 'dark' ? 'on' : ''} onClick={() => setMode('dark')}><MoonOutlined /> Dark</button>
-  </div>
-)
-
-const Kpi = ({ label, value, unit, hint, tone = 'blue', meter, high, featured, icon }: {
-  label: string; value: React.ReactNode; unit?: string; hint?: React.ReactNode
-  tone?: 'ok' | 'warn' | 'bad' | 'blue' | 'dim'; meter?: number; high?: boolean
-  featured?: boolean; icon?: React.ReactNode
-}) => (
-  <div className={`dn-kpi tone-${tone}${featured ? ' is-featured' : ''}`}>
-    {icon && <span className="dn-kpi-icon">{icon}</span>}
-    <span className="dn-label">{label}</span>
-    <span className="dn-kpi-value">{value}{unit && <small>{unit}</small>}</span>
-    {hint && <span className="dn-kpi-hint">{hint}</span>}
-    {meter !== undefined && (
-      <div className={`dn-meter${high ? ' is-high' : ''}`}><i style={{ width: `${Math.max(2, Math.min(100, meter))}%` }} /></div>
-    )}
-  </div>
-)
-
-const Choice = <T extends string>({ value, onChange, options }: {
-  value: T; onChange: (v: T) => void
-  options: { value: T; name: React.ReactNode; desc?: React.ReactNode }[]
-}) => (
-  <div className="dn-choice" role="radiogroup">
-    {options.map(o => (
-      <button key={o.value} type="button" role="radio" aria-checked={value === o.value}
-        className={`dn-choice-opt${value === o.value ? ' on' : ''}`} onClick={() => onChange(o.value)}>
-        <span className="dn-radio" />
-        <span className="dn-choice-name">{o.name}</span>
-        {o.desc && <span className="dn-choice-desc">{o.desc}</span>}
-      </button>
-    ))}
-  </div>
 )
 
 // ── Load / traffic graph ──────────────────────────────────────────────────────
@@ -375,7 +342,7 @@ function TrafficGraph({ data, markers, instanceId, apiBase, wpApiToken, mode, lo
 
 const THREATS_OPEN_KEY = 'ddosnull-threats-open'
 
-function ThreatsPanel({ data, loading }: { data: InstanceData | null; loading: boolean }) {
+function ThreatsPanel({ data, loading, sample }: { data: InstanceData | null; loading: boolean; sample?: boolean }) {
   const s = data?.banned_stats
   const inst = data?.instance
   const scanBans = s ? Math.max(0, s.total - (s.checkout_total ?? 0)) : 0
@@ -401,16 +368,30 @@ function ThreatsPanel({ data, loading }: { data: InstanceData | null; loading: b
     { key: 'checkout', icon: <CreditCardOutlined />, name: 'Checkout fraud', help: 'IPs detected testing cards or flooding the checkout.', value: s?.checkout_total ?? 0, tone: 'var(--warn)', on: true },
     { key: 'list', icon: <StopOutlined />, name: 'Blacklisted IPs', help: 'IPs on your manual blacklist plus the ddosNull global blacklist.', value: blacklisted, tone: 'var(--dim)', on: true },
   ]
+  // Plan limit reached: lists from other servers stay on, but stop updating.
+  const listsFrom = inst?.ai_paused && inst?.shared_lists_updated_at ? new Date(inst.shared_lists_updated_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : null
+  const frozenNote: Record<string, string> = !listsFrom ? {} : {
+    ...(intelOn ? { intel: `Still blocking, but not updated since ${listsFrom}: plan limit reached.` } : {}),
+    ...(sharedNetworks ? { net: `Networks found on other servers still block, but are not updated since ${listsFrom}: plan limit reached. Networks found by this site's own scans are still added.` } : {}),
+    attack: `Not updated since ${listsFrom}: plan limit reached. IPs leave this list after 7 days, and no new ones are added.`,
+    ...(inst?.block_aws_ips ? { cloud: `IPs found on other servers are still blocked, but not updated since ${listsFrom}: plan limit reached. IPs found by this site's own scans are still added.` } : {}),
+    fake: `The count from other servers is not updated since ${listsFrom}: plan limit reached. Fake bots found by this site's own scans are still blocked and added.`,
+  }
   // Log scale: shared lists (cloud ranges) are orders of magnitude larger than
   // this site's own catches, and a linear bar would hide the small ones.
   const max = Math.max(1, ...rows.map(r => (r.on ? r.value : 0)))
   const barPct = (v: number) => (v <= 0 ? 0 : Math.max(3, (Math.log10(v + 1) / Math.log10(max + 1)) * 100))
 
   // Collapsible; the choice is remembered in this browser. Open by default.
-  const [open, setOpen] = useState(() => {
+  const [savedOpen, setOpen] = useState(() => {
     try { return localStorage.getItem(THREATS_OPEN_KEY) !== '0' } catch { return true }
   })
-  const toggle = () => setOpen(o => {
+  // Opens on every visit while the plan limit is reached, to show what stopped
+  // updating. Closing it then lasts until the page is left and isn't remembered.
+  const limited = !!inst?.ai_paused
+  const [closedNow, setClosedNow] = useState(false)
+  const open = sample || (limited ? !closedNow : savedOpen)
+  const toggle = () => limited ? setClosedNow(c => !c) : setOpen(o => {
     try { localStorage.setItem(THREATS_OPEN_KEY, o ? '0' : '1') } catch { /* storage blocked */ }
     return !o
   })
@@ -455,11 +436,12 @@ function ThreatsPanel({ data, loading }: { data: InstanceData | null; loading: b
             <div className="dn-breakdown">
               <span className="dn-label">Breakdown</span>
               {rows.map(r => (
-                <div key={r.key} className={`dn-bar-row${r.on ? '' : ' is-off'}`} style={{ ['--tone' as any]: r.tone }}>
+                <div key={r.key} className={`dn-bar-row${r.on ? '' : ' is-off'}${frozenNote[r.key] ? ' is-frozen' : ''}`} style={{ ['--tone' as any]: r.tone }}>
                   {r.icon}
                   <span className="dn-bar-name">
                     {r.name}
-                    <Tooltip title={r.on ? r.help : `${r.help} Turned off for this site.`}><ExclamationCircleOutlined className="dn-help" /></Tooltip>
+                    <Tooltip title={r.on ? [r.help, frozenNote[r.key]].filter(Boolean).join(' ') : `${r.help} Turned off for this site.`}><ExclamationCircleOutlined className="dn-help" /></Tooltip>
+                    {frozenNote[r.key] && <span className="dn-frozen">not updating</span>}
                   </span>
                   <span className="dn-bar-val">{r.on ? fmtNum(r.value) : 'off'}{r.on && r.unit ? ` ${r.unit}` : ''}</span>
                   <div className="dn-bar"><i style={{ width: `${r.on ? barPct(r.value) : 0}%` }} /></div>
@@ -523,6 +505,10 @@ function RecentScans({ data, loading, apiBase }: { data: InstanceData | null; lo
                 </div>
                 <div className="dn-scan-side">
                   {(() => {
+                    if (item.rt_trigger) {
+                      const trigger = rtTriggerText(item.rt_trigger)
+                      return <Tooltip title={trigger.title}><span className="dn-chip tone-warn">{trigger.label}</span></Tooltip>
+                    }
                     const shown = displayLoad(item.current_load, data?.instance ?? {})
                     return (
                       <span className={`dn-chip ${shown.canBeHigh && item.current_load > 4 ? 'tone-warn' : 'tone-blue'}`}>
@@ -549,6 +535,20 @@ interface Props {
   setMode: (mode: Mode) => void
 }
 
+type Tab = 'dashboard' | 'report' | 'login' | 'country'
+
+const TABS: { key: Tab; name: string; icon: React.ReactNode }[] = [
+  { key: 'dashboard', name: 'Dashboard', icon: <DashboardOutlined /> },
+  { key: 'report', name: 'Bot Report', icon: <RobotOutlined /> },
+  { key: 'login', name: 'Login & Forms', icon: <LockOutlined /> },
+  { key: 'country', name: 'Country Blocking', icon: <FlagOutlined /> },
+]
+
+const tabFromUrl = (): Tab => {
+  const wanted = new URLSearchParams(location.search).get('tab')
+  return TABS.find(t => t.key === wanted)?.key ?? 'dashboard'
+}
+
 export default function WpAdminPage({ data, mode, setMode }: Props) {
   const { instanceId, wpApiToken, wpHost, ajaxUrl, nonce, apiBase, username, wpCronDisabled, isLite, proInstalled, proActivateUrl, optimizeStatus, settings: initSettings } = data || ({} as TsAdminData)
 
@@ -567,6 +567,10 @@ export default function WpAdminPage({ data, mode, setMode }: Props) {
   const [saving, setSaving] = useState(false)
   const [saveMsg, setSaveMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [connectCode, setConnectCode] = useState<string | null>(null)
+  const [tab, setTab] = useState<Tab>(tabFromUrl)
+  // Opened tabs stay mounted, so that going back and forth loses no unsaved change.
+  const [opened, setOpened] = useState<Tab[]>([tab])
+  const [toForms, setToForms] = useState(0) // Goes up when the Login & Forms tab should show its forms.
 
   const fetchInstance = useCallback(async () => {
     if (!instanceId || !wpApiToken) return
@@ -733,6 +737,33 @@ export default function WpAdminPage({ data, mode, setMode }: Props) {
     document.body.classList.toggle('ts-light-dn', !dark)
   }, [mode])
 
+  // ── Tabs ────────────────────────────────────────────────────────────────────
+  const openTab = (next: Tab) => {
+    if (next === tab) return
+    const url = new URL(location.href)
+    if (next === 'dashboard') url.searchParams.delete('tab')
+    else url.searchParams.set('tab', next)
+    history.pushState(null, '', url)
+    setTab(next)
+  }
+  useEffect(() => {
+    const back = () => setTab(tabFromUrl())
+    window.addEventListener('popstate', back)
+    return () => window.removeEventListener('popstate', back)
+  }, [])
+  useEffect(() => {
+    setOpened(o => (o.includes(tab) ? o : [...o, tab]))
+    // WordPress marks the open tab in its menu only when the page loads.
+    document.querySelectorAll<HTMLAnchorElement>('#toplevel_page_ddosnull-shield .wp-submenu a').forEach(a => {
+      const on = (new URL(a.href).searchParams.get('tab') ?? 'dashboard') === tab
+      a.classList.toggle('current', on)
+      a.parentElement?.classList.toggle('current', on)
+    })
+  }, [tab])
+  const tabProps = (key: Tab) => ({ ajaxUrl, nonce, mode, active: tab === key })
+
+  const sample = useMemo(() => (isConnected ? null : sampleData()), [isConnected])
+
   // ── Hero state ──────────────────────────────────────────────────────────────
   const state: 'idle' | 'ok' | 'warn' | 'alert' =
     !isConnected ? 'idle'
@@ -741,7 +772,7 @@ export default function WpAdminPage({ data, mode, setMode }: Props) {
     : 'ok'
 
   const heroCopy = {
-    idle: { eyebrow: 'Not connected', title: <>Keep bots and DDoS floods <span className="dn-grad">off your site</span></>, sub: 'Connect a free ddosNull account to start protecting this site. No DNS changes, no proxy.' },
+    idle: { eyebrow: 'Not connected', title: <>Keep bots and DDoS floods <span className="dn-grad">off your site</span></>, sub: 'Connect a free ddosNull account to find and stop them automatically. No DNS changes, no proxy.' },
     ok: { eyebrow: 'Protection active', title: <>Your site is <span className="dn-grad">protected</span></>, sub: 'Suspicious visitors get a quick automatic check. Confirmed bots are blocked before your pages load.' },
     warn: { eyebrow: !enabled ? 'Shield disabled' : 'Dry run', title: <>Protection is <span className="dn-warn">paused</span></>, sub: !enabled ? 'The shield is switched off in the settings below, so no visitor is checked.' : 'Blocks are turned off in the ddosNull dashboard. Threats are still detected and logged, but nobody is challenged.' },
     alert: { eyebrow: 'Under attack', title: <>DDoS protection is <span className="dn-warn">active</span></>, sub: 'Every visitor is being verified until the attack ends. Real visitors pass the check automatically.' },
@@ -767,17 +798,29 @@ export default function WpAdminPage({ data, mode, setMode }: Props) {
 
   return (
     <div className="dn" data-theme={mode}>
+      <header className="dn-topbar">
+        <div className="dn-brand">
+          <span className="dn-brand-mark"><img src={data.iconUrl} alt="" /></span>
+          <span className="dn-brand-name">ddos<b>Null</b> Shield{isLite ? '' : ' Pro'}</span>
+        </div>
+        <nav className="dn-tabs" aria-label="ddosNull Shield">
+          {TABS.map(t => (
+            <button key={t.key} type="button" aria-current={tab === t.key ? 'page' : undefined} className={tab === t.key ? 'on' : ''} onClick={() => openTab(t.key)}>
+              {t.icon} {t.name}
+            </button>
+          ))}
+        </nav>
+        <ThemeToggle mode={mode} setMode={setMode} />
+      </header>
 
+      {opened.includes('report') && <div className="dn-tab" hidden={tab !== 'report'}><ReportTab {...tabProps('report')} connected={isConnected} onConnect={() => openTab('dashboard')} /></div>}
+      {opened.includes('login') && <div className="dn-tab" hidden={tab !== 'login'}><LoginTab {...tabProps('login')} toForms={toForms} /></div>}
+      {opened.includes('country') && <div className="dn-tab" hidden={tab !== 'country'}><CountryTab {...tabProps('country')} dashboardUrl={`${apiBase}/instance/${instanceId}/country-block`} /></div>}
+
+      <div className="dn-tab" hidden={tab !== 'dashboard'}>
       {/* Hero */}
       <section className={`dn-panel dn-hero state-${state}`}>
         <div className="dn-hero-copy">
-          <div className="dn-hero-top">
-            <div className="dn-brand">
-              <span className="dn-brand-mark"><img src={`${apiBase}/static/analyzer/img/ddosnull.icon.png`} alt="" /></span>
-              <span className="dn-brand-name">ddos<b>Null</b> Shield{isLite ? '' : ' Pro'}</span>
-            </div>
-            <ThemeToggle mode={mode} setMode={setMode} />
-          </div>
           <p className="dn-eyebrow"><span className={`dn-dot ${dotClass}`} />{heroCopy.eyebrow}{isConnected && username ? ` · ${username}` : ''}</p>
           <h1 className="dn-title">{heroCopy.title}</h1>
           <p className="dn-sub">{heroCopy.sub}</p>
@@ -801,7 +844,7 @@ export default function WpAdminPage({ data, mode, setMode }: Props) {
           ) : (
             <div className="dn-actions">
               <button type="button" className="dn-connect" onClick={openConnectPopup}>
-                <img src={`${apiBase}/static/analyzer/img/ddosnull.icon.png`} alt="" /> Connect to ddosNull
+                <span className="dn-connect-mark"><img src={data.iconUrl} alt="" /></span> Connect to ddosNull
               </button>
               {connectCode && <span className="dn-sub" style={{ alignSelf: 'center' }}>Waiting for you to finish in the popup…</span>}
             </div>
@@ -858,10 +901,10 @@ export default function WpAdminPage({ data, mode, setMode }: Props) {
 
           {aiPaused && (
             <Alert type="warning" showIcon icon={<PoweroffOutlined />}
-              message={<strong>Plan limit reached: protection stays on, AI checks paused, scan frequency limited</strong>}
+              message={<strong>Plan limit reached</strong>}
               description={
                 <Space direction="vertical" size={8}>
-                  <span>Existing blocks, DDoS mode and the network threat list keep working. Scans go on without AI, so some bots may be missed, and automatic scans run at most once an hour. Your tokens reset on the 1st of next month.</span>
+                  <div><PlanLimitText listsUpdatedAt={inst?.shared_lists_updated_at} /></div>
                   <Button size="small" type="primary" href={`${apiBase}/account`} target="_blank" rel="noopener noreferrer">Upgrade plan</Button>
                 </Space>
               } />
@@ -953,9 +996,25 @@ export default function WpAdminPage({ data, mode, setMode }: Props) {
       {/* Recent scans */}
       {isConnected && <RecentScans data={instanceData} loading={loading} apiBase={apiBase} />}
 
+      {/* Not connected: what works already, what the account adds, and a sample of the panels above */}
+      {sample && (
+        <>
+          <FreePanel {...tabProps('dashboard')} onOpen={target => {
+            if (target === 'forms') setToForms(n => n + 1)
+            openTab(target === 'forms' ? 'login' : target)
+          }} />
+          <ConnectBenefits isLite={isLite} />
+          <SamplePreview action={<Button type="primary" onClick={openConnectPopup}>Connect for free</Button>}>
+            <ThreatsPanel data={sample} loading={false} sample />
+            <TrafficGraph data={sample.graph_data!} markers={sample.scan_markers!} instanceId="" apiBase={apiBase} wpApiToken="" mode={mode} loads={sample.loads} />
+            <RecentScans data={sample} loading={false} apiBase={apiBase} />
+          </SamplePreview>
+        </>
+      )}
+
       {/* Settings */}
       <section className={`dn-panel${!isConnected ? ' dn-locked' : ''}`}>
-        <div className="dn-panel-head"><div><h2>Settings</h2><span className="dn-count">this site</span></div></div>
+        <div className="dn-panel-head"><div><h2>Settings</h2><span className="dn-count">{isConnected ? 'this site' : 'connect to change'}</span></div></div>
         <div className="dn-settings">
           <div className="dn-setting">
             <div>
@@ -1013,6 +1072,7 @@ export default function WpAdminPage({ data, mode, setMode }: Props) {
           {saveMsg && <span className={`dn-save-msg ${saveMsg.type === 'success' ? 'ok' : 'err'}`}>{saveMsg.text}</span>}
         </div>
       </section>
+      </div>
     </div>
   )
 }
