@@ -1,47 +1,46 @@
 // Source: https://github.com/disprozzy/ddosnull-shield-js-source
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ConfigProvider, theme } from 'antd'
+import { ConfigProvider } from 'antd'
 import WpAdminPage from './WpAdminPage'
+import { buildTheme, ColorModeContext } from '../v2/color-mode'
+import css from './admin-v2.css?inline'
 
-const lightToken = {
-  colorBgLayout: '#e2e8f0',
-  colorBgContainer: '#ffffff',
-  colorBgElevated: '#ffffff',
-  colorText: '#1e293b',
-  colorTextSecondary: '#475569',
-  colorTextTertiary: '#64748b',
-  colorBorder: '#cbd5e1',
-  colorBorderSecondary: '#e2e8f0',
-  colorPrimary: '#3b82f6',
-}
+const SYSTEM_FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
 
-const darkToken = {
-  colorBgLayout: '#000000',
-  colorText: '#c9c8c8',
-  colorPrimary: '#3b82f6',
+// The bundle is a single script enqueued by the plugin, so the stylesheet is
+// carried inline and attached once here rather than shipped as a second file.
+if (!document.getElementById('dn-admin-v2-css')) {
+  const style = document.createElement('style')
+  style.id = 'dn-admin-v2-css'
+  style.textContent = css
+  document.head.appendChild(style)
 }
 
 function WpAdminRoot() {
   const [mode, setMode] = useState<'light' | 'dark'>(() => {
-    const stored = localStorage.getItem('ddosnull_colorMode')
-    if (stored === 'light' || stored === 'dark') return stored
+    try {
+      const stored = localStorage.getItem('ddosnull_colorMode')
+      if (stored === 'light' || stored === 'dark') return stored
+    } catch { /* storage blocked */ }
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
   })
 
   useEffect(() => {
-    localStorage.setItem('ddosnull_colorMode', mode)
+    try { localStorage.setItem('ddosnull_colorMode', mode) } catch { /* storage blocked */ }
+  }, [mode])
+
+  const themeConfig = useMemo(() => {
+    const base = buildTheme(mode)
+    return { ...base, token: { ...base.token, fontFamily: SYSTEM_FONT } }
   }, [mode])
 
   return (
-    <ConfigProvider
-      theme={{
-        algorithm: mode === 'light' ? theme.defaultAlgorithm : theme.darkAlgorithm,
-        token: mode === 'light' ? lightToken : darkToken,
-      }}
-    >
-      <WpAdminPage data={(window as any).ddosnullShieldAdminData} mode={mode} setMode={setMode} />
-    </ConfigProvider>
+    <ColorModeContext.Provider value={{ mode, setMode: (m: string) => setMode(m === 'light' ? 'light' : 'dark') }}>
+      <ConfigProvider theme={themeConfig}>
+        <WpAdminPage data={(window as any).ddosnullShieldAdminData} mode={mode} setMode={setMode} />
+      </ConfigProvider>
+    </ColorModeContext.Provider>
   )
 }
 
